@@ -97,6 +97,7 @@ FROM app_base AS app_cpu
 RUN pip3 install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
 # Install oobabooga/text-generation-webui
 RUN pip3 install -r /app/requirements/full/requirements_cpu_only.txt
+RUN pip3 install https://github.com/hungyao/text-generation-webui-docker/releases/download/v4.3.3/llama_cpp_binaries-0.106.0-py3-none-linux_aarch64.whl
 
 # Extended
 FROM app_cpu AS app_cpu_x

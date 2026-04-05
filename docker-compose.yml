@@ -1,6 +1,6 @@
 services:
   text-generation-webui-docker:
-    image: atinoda/text-generation-webui:default-nvidia # Specify variant as the :tag
+    image: hungyao/text-generation-webui:v4.3.3 # Specify variant as the :tag
     container_name: text-generation-webui
     environment:
       - EXTRA_LAUNCH_ARGS="--listen --verbose" # Custom launch args (e.g., --model MODEL_NAME)
@@ -40,13 +40,13 @@ services:
     # Nothing required - comment out the other hardware sections.
 
     ### Nvidia (default) ###
-    deploy:
-        resources:
-          reservations:
-            devices:
-              - driver: nvidia
-                device_ids: ['0']
-                capabilities: [gpu]
+#    deploy:
+#        resources:
+#          reservations:
+#            devices:
+#              - driver: nvidia
+#                device_ids: ['0']
+#                capabilities: [gpu]
 
     ### AMD ROCM or Intel Arc ###
 #    stdin_open: true

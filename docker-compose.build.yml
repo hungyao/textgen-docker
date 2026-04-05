@@ -3,9 +3,9 @@ services:
   text-generation-webui-docker:
     build:
       context: .
-      target: default  # Specify the variant to build
+      target: default-cpu  # Specify the variant to build
       args:
-        - VERSION_TAG="v1.5"  # Checkout this specific tag from upstream. Omit or set `nightly` for latest.
+        - VERSION_TAG="nightly"  # Checkout this specific tag from upstream. Omit or set `nightly` for latest.
 #        - BUILD_DATE="1970-01-01"  # Set the build date as desired
 #        - LCL_SRC_DIR=text-generation-webui  # Developers - see Dockerfile app_base
     container_name: text-generation-webui
@@ -32,9 +32,9 @@ services:
         max-file: "3"   # number of files or file count
         max-size: '10m'
     deploy:
-        resources:
-          reservations:
-            devices:
-              - driver: nvidia
-                device_ids: ['0']
-                capabilities: [gpu]
+#        resources:
+#          reservations:
+#            devices:
+#              - driver: nvidia
+#                device_ids: ['0']
+#                capabilities: [gpu]
