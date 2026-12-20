@@ -8,7 +8,7 @@ directory="/app/extensions"
 
 # Iterate over the extensions passed in args
 for extension in "$@"; do
-    echo $extension
+    echo "$extension"
     folder="$directory/$extension"
     if [ -d "$folder" ]; then
         # Change directory to the current folder
@@ -17,7 +17,7 @@ for extension in "$@"; do
         # Check if requirements.txt file exists
         if [ -f "requirements.txt" ]; then
             echo "Live installing requirements for $folder..."
-            pip3 install -r requirements.txt
+            pip3 install --no-cache-dir -r requirements.txt
             echo "Requirements installed in $folder"
         else
             echo "Skipping live install of $folder: requirements.txt not found"
