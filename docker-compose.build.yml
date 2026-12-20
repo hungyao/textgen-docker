@@ -1,29 +1,46 @@
-version: "3"
 services:
   text-generation-webui-docker:
     build:
       context: .
-      target: default-cpu  # Specify the variant to build
+      target: default-cpu  # Specify the variant to build (use base-cpu for zero-extension Pi 4 image)
+#      platforms:
+#        - linux/arm64  # Uncomment to cross-build for Raspberry Pi 4 from an x86_64 host
       args:
-        - VERSION_TAG="nightly"  # Checkout this specific tag from upstream. Omit or set `nightly` for latest.
-#        - BUILD_DATE="1970-01-01"  # Set the build date as desired
-#        - LCL_SRC_DIR=text-generation-webui  # Developers - see Dockerfile app_base
+        VERSION_TAG: nightly  # Checkout this specific tag from upstream. Omit or set `nightly` for latest.
+#        BUILD_DATE: "1970-01-01"  # Set the build date as desired
+#        ARM64_MODE: portable  # "portable" (GGUF/llama.cpp only, default for arm64) or "full" (includes PyTorch CPU)
+#        ARM64_EXTENSIONS: "openai gallery send_pictures character_bias long_replies"
+#        LLAMA_CPP_WHEEL_URL: "https://github.com/hungyao/text-generation-webui-docker/releases/download/v4.3.3/llama_cpp_binaries-0.106.0-py3-none-linux_aarch64.whl"  # Optional: skip source compile with a prebuilt aarch64 wheel
+#        LLAMA_CPP_BINARIES_REF: main
+#        LLAMA_CPP_CMAKE_ARGS: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8-a -DLLAMA_CURL=OFF"
+#        INSTALL_RUNTIME_DEV: auto  # "auto" omits build-essential/ffmpeg on arm64; set "true" if using BUILD_EXTENSIONS_LIVE
+#        LCL_SRC_DIR: text-generation-webui  # Developers - see Dockerfile app_base
     container_name: text-generation-webui
     environment:
-      - EXTRA_LAUNCH_ARGS="--listen --verbose" # Custom launch args (e.g., --model MODEL_NAME)
-#      - BUILD_EXTENSIONS_LIVE="silero_tts whisper_stt" # Install named extensions during every container launch. THIS WILL SIGNIFICANLTLY SLOW LAUNCH TIME.
+      - EXTRA_LAUNCH_ARGS=--listen --verbose # Custom launch args (e.g., --model MODEL_NAME)
+#      - SKIP_UPDATE_CHECK=true  # Skip `git fetch` on startup (faster / offline-friendly on Pi)
+#      - SKIP_CHOWN=true  # Skip ownership fix on startup
+#      - BUILD_EXTENSIONS_LIVE="silero_tts whisper_stt" # Install named extensions during every container launch. THIS WILL SIGNIFICANLTLY SLOW LAUNCH TIME AND IS NORMALLY NOT REQUIRED.
+    init: true  # Runs an init process (PID 1) that forwards signals and reaps processes
     ports:
       - 7860:7860  # Default web port
 #      - 5000:5000  # Default API port
 #      - 5005:5005  # Default streaming port
 #      - 5001:5001  # Default OpenAI API extension port
     volumes:
-      - ./config/characters:/app/characters
-      - ./config/loras:/app/loras
-      - ./config/models:/app/models
-      - ./config/presets:/app/presets
-      - ./config/prompts:/app/prompts
-      - ./config/training:/app/training
+      - ./config/cache:/root/.cache  # WARNING: Libraries may save large files here!
+      - ./config/characters:/app/user_data/characters
+      - ./config/grammars:/app/user_data/grammars
+      - ./config/image_models:/app/user_data/image_models  # WARNING - very large files!
+      - ./config/instruction-templates:/app/user_data/instruction-templates
+      - ./config/loras:/app/user_data/loras
+      - ./config/logs:/app/user_data/logs  # Persist and access the chat logs
+      - ./config/mmproj:/app/user_data/mmproj  # WARNING - large files!
+      - ./config/models:/app/user_data/models  # WARNING - very large files!
+      - ./config/presets:/app/user_data/presets
+      - ./config/tools:/app/user_data/tools
+      - ./config/training:/app/user_data/training
+      - ./config/users:/app/user_data/users
 #      - ./config/extensions:/app/extensions  # Persist all extensions
 #      - ./config/extensions/silero_tts:/app/extensions/silero_tts  # Persist a single extension
     logging:
@@ -31,7 +48,7 @@ services:
       options:
         max-file: "3"   # number of files or file count
         max-size: '10m'
-    deploy:
+#    deploy:
 #        resources:
 #          reservations:
 #            devices:

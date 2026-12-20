@@ -1,22 +1,29 @@
 #!/bin/bash
 
-set -x
+set -ex
 
 # Get current directory
 cur_dir=$(pwd)
 src_dir="/src"
 
+# Strip accidental surrounding quotes from VERSION_TAG
+version_tag="${VERSION_TAG:-}"
+version_tag="${version_tag%\"}"
+version_tag="${version_tag#\"}"
+version_tag="${version_tag%\'}"
+version_tag="${version_tag#\'}"
+
 # Go to source code
-cd $src_dir
+cd "$src_dir"
 
 # If the version number is not an empty string
-if [ -n "$VERSION_TAG" ]; then
+if [ -n "$version_tag" ]; then
   # If NOT the tag is "nightly"...
-  if [ "$VERSION_TAG" != "nightly" ]; then
+  if [ "$version_tag" != "nightly" ]; then
     # Use the version number as a tag to checkout
-    git checkout -b $VERSION_TAG $VERSION_TAG
+    git checkout -b "$version_tag" "$version_tag"
   fi
 fi
 
 # Go back to the original directory
-cd $cur_dir
+cd "$cur_dir"

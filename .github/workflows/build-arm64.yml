@@ -1,0 +1,147 @@
+name: Build ARM64 (Raspberry Pi 4)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Dockerfile target variant'
+        type: choice
+        default: 'default-cpu'
+        options:
+          - default-cpu
+          - base-cpu
+      version_tag:
+        description: 'Upstream oobabooga/textgen git tag (or "nightly" for latest)'
+        type: string
+        default: 'nightly'
+      arm64_mode:
+        description: 'ARM64 dependency mode ("portable" = GGUF-only, "full" = with PyTorch)'
+        type: choice
+        default: 'portable'
+        options:
+          - portable
+          - full
+      llama_cpp_wheel_url:
+        description: 'Optional prebuilt linux_aarch64 llama_cpp_binaries wheel URL (leave empty to compile for Pi 4)'
+        type: string
+        default: ''
+      llama_cpp_binaries_ref:
+        description: 'oobabooga/llama-cpp-binaries branch/tag/commit when compiling from source'
+        type: string
+        default: 'main'
+      image_tag:
+        description: 'Optional custom GHCR tag (leave empty for automatic tags)'
+        type: string
+        default: ''
+      push:
+        description: 'Push built image to GHCR'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve build configuration
+        id: config
+        shell: bash
+        env:
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_VERSION_TAG: ${{ inputs.version_tag }}
+          INPUT_ARM64_MODE: ${{ inputs.arm64_mode }}
+          INPUT_WHEEL_URL: ${{ inputs.llama_cpp_wheel_url }}
+          INPUT_BINARIES_REF: ${{ inputs.llama_cpp_binaries_ref }}
+          INPUT_CUSTOM_TAG: ${{ inputs.image_tag }}
+          INPUT_PUSH: ${{ inputs.push }}
+        run: |
+          set -euo pipefail
+          IMAGE_NAME="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TARGET="${INPUT_TARGET}"
+            VERSION_TAG="${INPUT_VERSION_TAG}"
+            ARM64_MODE="${INPUT_ARM64_MODE}"
+            WHEEL_URL="${INPUT_WHEEL_URL}"
+            BINARIES_REF="${INPUT_BINARIES_REF}"
+            CUSTOM_TAG="${INPUT_CUSTOM_TAG}"
+            DO_PUSH="${INPUT_PUSH}"
+          else
+            TARGET="default-cpu"
+            VERSION_TAG="${GITHUB_REF_NAME}"
+            ARM64_MODE="portable"
+            WHEEL_URL=""
+            BINARIES_REF="main"
+            CUSTOM_TAG=""
+            DO_PUSH="true"
+          fi
+
+          if [ -n "${CUSTOM_TAG}" ]; then
+            TAGS="${IMAGE_NAME}:${CUSTOM_TAG}"
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            TAGS="${IMAGE_NAME}:${VERSION_TAG},${IMAGE_NAME}:${TARGET}-arm64-${VERSION_TAG},${IMAGE_NAME}:${TARGET}-arm64"
+          else
+            TAGS="${IMAGE_NAME}:${TARGET}-arm64-${VERSION_TAG},${IMAGE_NAME}:${TARGET}-arm64"
+          fi
+
+          {
+            echo "image_name=${IMAGE_NAME}"
+            echo "build_date=${BUILD_DATE}"
+            echo "target=${TARGET}"
+            echo "version_tag=${VERSION_TAG}"
+            echo "arm64_mode=${ARM64_MODE}"
+            echo "wheel_url=${WHEEL_URL}"
+            echo "binaries_ref=${BINARIES_REF}"
+            echo "do_push=${DO_PUSH}"
+            echo "tags=${TAGS}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: steps.config.outputs.do_push == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ARM64 image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          target: ${{ steps.config.outputs.target }}
+          push: ${{ steps.config.outputs.do_push == 'true' }}
+          tags: ${{ steps.config.outputs.tags }}
+          build-args: |
+            BUILD_DATE=${{ steps.config.outputs.build_date }}
+            VERSION_TAG=${{ steps.config.outputs.version_tag }}
+            ARM64_MODE=${{ steps.config.outputs.arm64_mode }}
+            LLAMA_CPP_WHEEL_URL=${{ steps.config.outputs.wheel_url }}
+            LLAMA_CPP_BINARIES_REF=${{ steps.config.outputs.binaries_ref }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Write summary
+        shell: bash
+        run: |
+          {
+            echo "### ARM64 Build Summary"
+            echo "- **Target:** \`${{ steps.config.outputs.target }}\`"
+            echo "- **Upstream version:** \`${{ steps.config.outputs.version_tag }}\`"
+            echo "- **ARM64 mode:** \`${{ steps.config.outputs.arm64_mode }}\`"
+            echo "- **Pushed:** \`${{ steps.config.outputs.do_push }}\`"
+            echo "- **Tags:** \`${{ steps.config.outputs.tags }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
