@@ -1,10 +1,22 @@
 #!/bin/bash
 
 # Generate default configs if empty
+if [ -d /src/user_data ]; then
+  if [ -z "$(ls /app/user_data 2>/dev/null)" ]; then
+    echo "*** Initialising /app/user_data ***"
+    cp -ar /src/user_data/. /app/user_data/
+  else
+    for src_file in /src/user_data/*; do
+      if [ -f "$src_file" ] && [ ! -e "/app/user_data/$(basename "$src_file")" ]; then
+        cp -a "$src_file" /app/user_data/
+      fi
+    done
+  fi
+fi
 CONFIG_DIRECTORIES=("characters" "grammars" "image_models" "instruction-templates" "loras" "mmproj" "models" "presets" "tools" "training/datasets" "users")
 for config_dir in "${CONFIG_DIRECTORIES[@]}"; do
   mkdir -p "/app/user_data/$config_dir"
-  if [ -z "$(ls -A "/app/user_data/$config_dir" 2>/dev/null)" ]; then
+  if [ -z "$(ls "/app/user_data/$config_dir" 2>/dev/null)" ]; then
     if [ -d "/src/user_data/$config_dir" ] && [ -n "$(ls -A "/src/user_data/$config_dir" 2>/dev/null)" ]; then
       echo "*** Initialising config for: '$config_dir' ***"
       cp -ar "/src/user_data/$config_dir"/. "/app/user_data/$config_dir"/
@@ -20,7 +32,7 @@ EXTENSIONS_SRC="/src/extensions"
 if [ -d "$EXTENSIONS_SRC" ]; then
   EXTENSIONS_DEFAULT=($(find "$EXTENSIONS_SRC" -mindepth 1 -maxdepth 1 -type d -exec basename {} \;))
   for extension_dir in "${EXTENSIONS_DEFAULT[@]}"; do
-    if [ -z "$(ls -A "/app/extensions/$extension_dir" 2>/dev/null)" ]; then
+    if [ -z "$(ls "/app/extensions/$extension_dir" 2>/dev/null)" ]; then
       echo "*** Initialising extension: '$extension_dir' ***"
       mkdir -p "/app/extensions/$extension_dir"
       cp -ar "$EXTENSIONS_SRC/$extension_dir"/. "/app/extensions/$extension_dir"/
@@ -64,7 +76,15 @@ BUILD_DATE=$(cat /build_date.txt)
 echo "=== Image build date: $BUILD_DATE ===" 
 
 # Assemble CMD and extra launch args
-eval "extra_launch_args=($EXTRA_LAUNCH_ARGS)"
+extra_args_raw="${EXTRA_LAUNCH_ARGS:-}"
+if [[ "$extra_args_raw" =~ ^\"[^\"]*\"$ ]]; then
+  extra_args_raw="${extra_args_raw#\"}"
+  extra_args_raw="${extra_args_raw%\"}"
+elif [[ "$extra_args_raw" =~ ^\'[^\']*\'$ ]]; then
+  extra_args_raw="${extra_args_raw#\'}"
+  extra_args_raw="${extra_args_raw%\'}"
+fi
+eval "extra_launch_args=($extra_args_raw)"
 LAUNCHER=("$@" "${extra_launch_args[@]}")
 
 # Launch the server with ${CMD[@]} + ${EXTRA_LAUNCH_ARGS[@]}

@@ -1,9 +1,9 @@
 services:
   text-generation-webui-docker:
-    image: hungyao/text-generation-webui:v4.3.3 # Specify variant as the :tag
+    image: ghcr.io/hungyao/textgen-docker:default-cpu-arm64 # Specify variant as the :tag
     container_name: text-generation-webui
     environment:
-      - EXTRA_LAUNCH_ARGS="--listen --verbose" # Custom launch args (e.g., --model MODEL_NAME)
+      - EXTRA_LAUNCH_ARGS=${EXTRA_LAUNCH_ARGS:---listen --verbose} # Custom launch args (e.g., --model MODEL_NAME)
 #      - BUILD_EXTENSIONS_LIVE="coqui_tts whisper_stt" # Install named extensions during every container launch. THIS WILL SIGNIFICANLTLY SLOW LAUNCH TIME AND IS NORMALLY NOT REQUIRED.
 #      - OPENEDAI_EMBEDDING_MODEL=intfloat/e5-large-v2  # Specify custom model for embeddings
 #      - OPENEDAI_EMBEDDING_DEVICE=cuda  # Specify processing device for embeddings
@@ -13,21 +13,10 @@ services:
 #      - 5000:5000  # Default API port
 #      - 5005:5005  # Default streaming port
     volumes:
-      - ./config/cache:/root/.cache  # WARNING: Libraries may save large files here!
-      - ./config/characters:/app/user_data/characters
-      - ./config/grammars:/app/user_data/grammars
-      - ./config/image_models:/app/user_data/image_models  # WARNING - very large files!
-      - ./config/instruction-templates:/app/user_data/instruction-templates
-      - ./config/loras:/app/user_data/loras
-      - ./config/logs:/app/user_data/logs  # Persist and access the chat logs
-      - ./config/mmproj:/app/user_data/mmproj  # WARNING - large files!
-      - ./config/models:/app/user_data/models  # WARNING - very large files!
-      - ./config/presets:/app/user_data/presets
-      - ./config/tools:/app/user_data/tools
-      - ./config/training:/app/user_data/training
-      - ./config/users:/app/user_data/users
-#      - ./config/extensions:/app/extensions  # Persist all extensions
-#      - ./config/extensions/coqui_tts:/app/extensions/coqui_tts  # Persist a single extension
+      - ${CONFIG_DIR:-./config}/cache:/root/.cache  # WARNING: Libraries may save large files here!
+      - ${CONFIG_DIR:-./config}:/app/user_data  # WARNING: Models and image_models can be very large!
+#      - ${CONFIG_DIR:-./config}/extensions:/app/extensions  # Persist all extensions
+#      - ${CONFIG_DIR:-./config}/extensions/coqui_tts:/app/extensions/coqui_tts  # Persist a single extension
     logging:
       driver:  json-file
       options:

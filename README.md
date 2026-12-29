@@ -1,3 +1,15 @@
+# ARM64 / Raspberry Pi 4 (`aarch64`)
+
+This fork of [Atinoda/text-generation-webui-docker](https://github.com/Atinoda/text-generation-webui-docker) adds automatic `TARGETARCH` detection in `Dockerfile` for 64-bit `linux/arm64` (`aarch64`) hosts such as Raspberry Pi 4:
+
+- **Pre-built GHCR images:** Built natively on GitHub Actions (`.github/workflows/build-arm64.yml`) and published to `ghcr.io/hungyao/textgen-docker:default-cpu-arm64` (and `-nightly`). Trigger builds via **Actions → Build ARM64 (Raspberry Pi 4) → Run workflow** or by pushing a `v*` tag.
+- **Portable GGUF-only default (`ARM64_MODE=portable`):** Installs `oobabooga/textgen`'s portable requirements without PyTorch (set `--build-arg ARM64_MODE=full` to include PyTorch). Pass `--portable` in `EXTRA_LAUNCH_ARGS` to hide PyTorch-only UI tabs/loaders.
+- **Pi 4-safe `llama_cpp_binaries` (`scripts/build_llama_cpp_arm64.sh`):** Compiles with `-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8-a` and RAM-aware parallel jobs (`LLAMA_CPP_BUILD_JOBS`), or uses a prebuilt wheel if `LLAMA_CPP_WHEEL_URL` is set.
+- **Lean defaults:** `default-cpu` installs a lightweight extension allowlist (`ARM64_EXTENSIONS`), `run_base` omits dev/ffmpeg packages (`INSTALL_RUNTIME_DEV=auto`), and `SKIP_UPDATE_CHECK=true` / `SKIP_CHOWN=true` can be set for faster Pi restarts.
+- **Expected Pi 4 (4 GB) performance:** Best suited for 0.8B–2B GGUF models (~0.5–1.5 GB) with `gpu-layers=0` and `ctx-size=4096` (for example, `Qwen3.5-2B-Q4_K_M` runs at ~1.8 tok/s on a 4 GB Pi 4; smaller 0.8B–1.5B `Q4_0`/`Q4_K_M` models are faster, while 4B+ `Q4_K_M` models typically exceed 4 GB RAM).
+
+---
+
 # Announcement
 New bind mounts have been added for:
 - /app/user_data/mmproj
@@ -9,11 +21,11 @@ This project dockerises the deployment of [oobabooga/textgen](https://github.com
 *The goal of this project is to be to [oobabooga/textgen](https://github.com/oobabooga/textgen), what [AbdBarho/stable-diffusion-webui-docker](https://github.com/AbdBarho/stable-diffusion-webui-docker) is to [AUTOMATIC1111/stable-diffusion-webui](https://github.com/AUTOMATIC1111/stable-diffusion-webui).*
 
 # Quick-Start
-- Pull the repo: `git clone https://github.com/Atinoda/text-generation-webui-docker`
-- Point your terminal to the downloaded folder (e.g., `cd text-generation-webui-docker`)
-- *(Optional) Edit `docker-compose.yml` to your requirements*
+- Pull the repo: `git clone https://github.com/hungyao/textgen-docker`
+- Point your terminal to the downloaded folder (e.g., `cd textgen-docker`)
+- *(Optional) Copy `.env.example` to `.env` or edit `docker-compose.yml` to your requirements*
 - Start the server (the image will be pulled automatically for the first run): `docker compose up`
-- Navigate to `127.0.0.1:7860` and enjoy your local instance of oobabooga's text-generation-webui!
+- Navigate to `127.0.0.1:7860` and enjoy your local instance of oobabooga's textgen!
 
 # Usage
 This repo provides a template `docker-compose.yml` and a structured `config` folder to store the application files. The project officially targets Linux as the deployment platform, however the images will also work on Docker Desktop for Windows. There is no plan to support Apple Silicon because that platform runs docker inside a VM, and Apple has chosen not to support virtualised hardware access. Intel Macs should be fine to run with the variant suitable for their GPU.
@@ -31,7 +43,7 @@ This repo provides a template `docker-compose.yml` and a structured `config` fol
 This is the recommended deployment method (it is the easiest and quickest way to manage folders and settings through updates and reinstalls). The recommended variant is `default` (it is the full version of the standard application with all default bundled extensions installed, set up for Nvidia GPU accelerated inference).
 
 ### Select variant
-Tagged release versions are published on a regular basis - check [hub.docker.com/r/atinoda/text-generation-webui](https://hub.docker.com/r/atinoda/text-generation-webui) for available tags. Pulling an untagged variant will pull the latest stable release. Unstable, latest versions are available via nightly builds.
+Tagged release versions are published on a regular basis - check [hub.docker.com/r/atinoda/text-generation-webui](https://hub.docker.com/r/atinoda/text-generation-webui) for upstream `amd64` tags, or [ghcr.io/hungyao/textgen-docker](https://github.com/hungyao/textgen-docker/pkgs/container/textgen-docker) for `arm64` (Raspberry Pi 4) tags. Pulling an untagged variant will pull the latest stable release. Unstable, latest versions are available via nightly builds.
 
 Choose the desired variant by setting the image `:tag` in `docker-compose.yml` using the pattern `{VARIANT}-{PLATFORM}`, or `{VARIANT}-{PLATFORM}-{VERSION}` to specify a specific release.
 
@@ -44,7 +56,7 @@ Choose the desired variant by setting the image `:tag` in `docker-compose.yml` u
 | Platform | Description | 
 |---|---|
 | `*-nvidia` | CUDA 12.8 inference acceleration. |
-| `*-cpu` | CPU-only inference. *Has become surprisingly fast since the early days!* |
+| `*-cpu` | CPU-only inference (`amd64` and `arm64` / Raspberry Pi 4; `arm64` defaults to GGUF-only `portable` mode). *Has become surprisingly fast since the early days!* |
 | `*-rocm` | ROCM 5.6 inference acceleration. *Experimental and unstable.* |
 | `*-arc` | Intel Arc XPU and oneAPI inference acceleration.  **Not compatible with Intel integrated GPU (iGPU).** *Experimental and unstable.* |
 
@@ -52,6 +64,7 @@ Choose the desired variant by setting the image `:tag` in `docker-compose.yml` u
 |---|---|
 | `default` | Standard deployment with all extensions, configured for Nvidia GPU accelerated inferencing. Same as `default-nvidia`. *This version is recommended for most users.*  |
 | `default-cpu` | Standard deployment with all extensions, set up for CPU-only inference. *This version is useful if you don't have a supported GPU.*  |
+| `default-cpu-arm64` / `base-cpu-arm64` | ARM64 (Raspberry Pi 4) CPU-only GGUF builds on GHCR (`ghcr.io/hungyao/textgen-docker`). Append `-nightly` or `-{VERSION}` for specific builds. |
 | `{VARIANT}-{PLATFORM}-{VERSION}` | Build of each `{VARIANT}-{PLATFORM}` tagged with the release `{VERSION}` of the text-generation-webui (e.g., `default-nvidia-snapshot-2024-02-04`). *Visit [oobabooga/textgen/releases](https://github.com/oobabooga/textgen/releases) for release notes. Go to [hub.docker.com/r/atinoda/text-generation-webui](https://hub.docker.com/r/atinoda/text-generation-webui) to see the available pre-built versions.*|
 | `{VARIANT}-{PLATFORM}-nightly` | Automated nightly build of the variant. These images are built and pushed automatically - they are untested and may be unstable. *Suitable when more frequent updates are required and instability is not an issue.* |
 
@@ -80,7 +93,11 @@ Three commonly used ports are exposed:
 *Extensions may use additional ports - check the application documentation for more details.*
 
 ### Volumes
-The provided example docker compose maps several volumes from the local `config` directory into the container: `loras, models, presets, prompts, training, extensions`. If these folders are empty, they will be initialised when the container is run.
+The provided `docker-compose.yml` maps two directories from `${CONFIG_DIR:-./config}` (configurable via `.env`) into the container:
+- `${CONFIG_DIR:-./config}/cache` → `/root/.cache`
+- `${CONFIG_DIR:-./config}` → `/app/user_data` *(includes `characters`, `grammars`, `image_models`, `instruction-templates`, `loras`, `logs`, `mmproj`, `models`, `presets`, `tools`, `training`, `users`, and settings)*
+
+If these folders are empty, they will be initialised when the container is run.
 
 Extensions will persist their state between container launches if you use a mapped folder - **but they will not automatically update when a new image is released, so this feature is disabled by default.** The whole extensions folder can be mapped (all extensions are persisted) or individual extensions can be mapped one at a time. Examples are given in the `docker-compose.yml`.
 
@@ -110,20 +127,20 @@ Then recreate the container:
 *When the container is launched, it will print out how many commits behind origin the current build is, so you can decide if you want to update it. Docker hub images will be periodically updated. The `default-nightly` image is built every day but it is not manually tested. If you need bleeding edge versions you must build locally.*
 
 ## Build (optional)
-The provided `docker-compose.yml.build` shows how to build the image locally. You can use it as a reference to modify the original `docker-compose.yml`, or you can rename it and use it as-is. Choose the desired variant to build by setting the build `target` and then run:
+The provided `docker-compose.build.yml` shows how to build the image locally. You can use it as a reference to modify the original `docker-compose.yml`, or run it directly with `docker compose -f docker-compose.build.yml build`. Choose the desired variant to build by setting the build `target` and then run:
 
-`docker compose build`
+`docker compose -f docker-compose.build.yml build`
 
 To do a clean build and ensure the latest version:
 
-`docker compose build --no-cache`
+`docker compose -f docker-compose.build.yml build --no-cache`
 
 *If you choose a different variant later, you must **rebuild** the image.*
 
 ### Developers / Advanced Users
 The Dockerfile can be easily modified to compile and run the application from a local source folder. This is useful if you want to do some development or run a custom version. See the Dockerfile itself for instructions on how to do this.
 
-*Support is not provided for this deployment pathway. It is assumed that you are competent and willing to do your own debugging! Pro-tip: start by placing a `text-generation-webui` repo into the project folder.*
+*Support is not provided for this deployment pathway. It is assumed that you are competent and willing to do your own debugging! Pro-tip: start by placing a `textgen` repo into the project folder.*
 
 ## Standalone Container
 NOT recommended, instructions are included for completeness.
